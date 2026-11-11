@@ -1,0 +1,37 @@
+# Local infrastructure for development. Start with: docker compose up -d
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: jobtracker-postgres
+    environment:
+      POSTGRES_DB: jobtracker
+      POSTGRES_USER: jobtracker
+      POSTGRES_PASSWORD: jobtracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobtracker -d jobtracker"]
+      interval: 5s
+      retries: 10
+
+  # Local "fake inbox" for development: the backend sends verification / reset emails here (SMTP :1025).
+  # Read them at http://localhost:8025 . Nothing is ever delivered to real addresses.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: jobtracker-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # Not used by the app yet; reserved for email-sync job queues (PRD section 11).
+  redis:
+    image: redis:7-alpine
+    container_name: jobtracker-redis
+    ports:
+      - "6379:6379"
+    profiles: ["queue"]
+
+volumes:
+  pgdata:

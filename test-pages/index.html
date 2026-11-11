@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice Job Site</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #101828; }
+  a.card { display: block; border: 1px solid #e4e7ec; border-radius: 12px; padding: 16px 20px; margin: 14px 0; text-decoration: none; color: inherit; }
+  a.card:hover { background: #f9fafb; }
+  small { color: #475467; }
+</style>
+</head>
+<body>
+  <h1>Practice Job Site</h1>
+  <p>A fake careers site for testing the Job Tracker extension. Nothing here is real and nothing is sent anywhere.</p>
+  <a class="card" href="/jobs/backend-engineer.html">
+    <strong>Backend Engineer · Acme Robotics</strong><br><small>Full details on the page. The extension should read the role and company by itself.</small>
+  </a>
+  <a class="card" href="/jobs/mystery-role.html">
+    <strong>A job with no readable details</strong><br><small>The page says nothing about the role or company. The extension should still save the link and flag it "Needs details".</small>
+  </a>
+  <p><small>This page is not a job page, so the extension stays quiet here.</small></p>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #101828; }
+  button, input { font: inherit; }
+  button { padding: 10px 18px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+  form { display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+  <!-- On purpose: no title, no heading, no company, no structured data. Only a resume form. -->
+  <form id="form">
+    <label>Upload your resume <input type="file" name="resume"></label>
+    <button type="submit">Submit application</button>
+  </form>
+
+  <script>
+    document.getElementById('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      document.body.innerHTML = '<p>Thank you for applying! We will be in touch.</p>';
+    });
+  </script>
+</body>
+</html>
