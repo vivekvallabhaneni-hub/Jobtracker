@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Tracker",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Captures the job applications you submit on any job site and keeps them in your Job Tracker dashboard.",
   "icons": {
     "16": "icons/icon16.png",
@@ -22,10 +22,10 @@
     "type": "module"
   },
   "permissions": ["storage", "activeTab", "scripting", "alarms", "tabs"],
-  "host_permissions": ["http://localhost:8080/*"],
+  "host_permissions": ["https://jobtracker-api-4fq9.onrender.com/*"],
   "content_scripts": [
     {
-      "matches": ["http://localhost:5173/*"],
+      "matches": ["https://jobtracker-dashboard-sable.vercel.app/*"],
       "js": ["src/content/bridge.js"],
       "run_at": "document_start"
     },
@@ -45,7 +45,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://wellfound.com/*", "https://www.instahyre.com/*", "https://cutshort.io/*"],
+      "matches": ["https://www.instahyre.com/*", "https://cutshort.io/*"],
       "js": ["src/content/common.js", "src/content/platforms/jobboards.js"],
       "run_at": "document_idle"
     },
@@ -64,8 +64,8 @@
     {
       "matches": ["http://*/*", "https://*/*"],
       "exclude_matches": [
-        "http://localhost:5173/*",
-        "http://localhost:8080/*",
+        "https://jobtracker-dashboard-sable.vercel.app/*",
+        "https://jobtracker-api-4fq9.onrender.com/*",
         "https://www.linkedin.com/*",
         "https://*.naukri.com/*",
         "https://naukri.com/*",

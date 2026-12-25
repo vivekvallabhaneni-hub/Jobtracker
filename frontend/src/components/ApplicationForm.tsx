@@ -72,7 +72,7 @@ export default function ApplicationForm({ initial, showStatus, submitLabel, busy
           </label>
           <label className="field">Platform *
             <select className="select" value={v.platform} onChange={set('platform')}>
-              {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM[p]}</option>)}
+              {(PLATFORMS.includes(v.platform) ? PLATFORMS : [...PLATFORMS, v.platform]).map((p) => <option key={p} value={p}>{PLATFORM[p]}</option>)}
             </select>
           </label>
           <label className="field">Applied on

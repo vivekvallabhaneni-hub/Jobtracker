@@ -13,3 +13,7 @@ Thumbs.db
 extension/*.zip
 extension/*.crx
 extension/*.pem
+
+# Large local videos and personal tool settings
+mp4/
+.mcp.json

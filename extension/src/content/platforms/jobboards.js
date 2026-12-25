@@ -1,4 +1,4 @@
-// Wellfound, Instahyre and Cutshort: smaller boards with in-page apply flows. Extraction relies on JSON-LD /
+// Instahyre and Cutshort: smaller boards with in-page apply flows. Extraction relies on JSON-LD /
 // page headings; a submission needs an Apply click on this page followed by a confirmation message or an
 // "Applied" button state.
 (() => {
@@ -7,7 +7,6 @@
   let applyClicked = false;
 
   const idFromPath = () => {
-    if (platform === 'WELLFOUND') return location.pathname.match(/\/jobs\/(\d+)/)?.[1] || null;
     if (platform === 'INSTAHYRE') return location.pathname.match(/\/job-(\d+)/)?.[1] || null;
     if (platform === 'CUTSHORT') return location.pathname.match(/\/job\/[^/]*?-([A-Za-z0-9]{6,})$/)?.[1] || null;
     return null;

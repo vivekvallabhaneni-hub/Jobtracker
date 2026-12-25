@@ -18,7 +18,7 @@ export const tokenStore = {
 }
 
 /**
- * Shared API client. In dev, Vite proxies /api to the Spring Boot backend (see vite.config.ts).
+ * Shared API client. In dev, Vite proxies /api to the Python backend (see vite.config.ts).
  * Set VITE_API_BASE_URL for other environments.
  */
 export const api = axios.create({
@@ -116,6 +116,8 @@ export const gmailApi = {
   emails: (state: 'review' | 'all') => api.get<EmailItem[]>('/gmail/emails', { params: { state } }).then((r) => r.data),
   confirm: (id: string, applicationId: string, status?: Status) => api.post(`/gmail/emails/${id}/confirm`, { applicationId, status }),
   dismiss: (id: string) => api.post(`/gmail/emails/${id}/dismiss`),
+  createFrom: (id: string, body: { companyName: string; jobTitle?: string; platform: Platform }) =>
+    api.post<{ applicationId: string }>(`/gmail/emails/${id}/create`, body).then((r) => r.data),
 }
 
 export const ping = () => api.get<{ status: string; time: string }>('/ping').then((r) => r.data)

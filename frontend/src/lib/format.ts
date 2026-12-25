@@ -30,7 +30,8 @@ export const PLATFORM: Record<Platform, string> = {
   CAREER_PAGE: 'Company site',
   OTHER: 'Other',
 }
-export const PLATFORMS = Object.keys(PLATFORM) as Platform[]
+/** Platforms offered in the dropdowns. Applications from other sites still show their own name. */
+export const PLATFORMS: Platform[] = ['LINKEDIN', 'NAUKRI', 'INDEED', 'CAREER_PAGE']
 
 /** Where the user applied: the board's name, or the actual website for company career pages. */
 export const whereApplied = (a: { platform: Platform; sourceSite: string | null }) =>
@@ -58,6 +59,7 @@ export const CAPTURE: Record<CaptureSource, string> = {
   EXTENSION_AUTO: 'Auto · Extension',
   EXTENSION_MANUAL: 'Saved from extension',
   MANUAL: 'Added manually',
+  EMAIL: 'Auto · Gmail',
 }
 
 /** Only web links may become clickable (never javascript: or data: URLs, even if one got into the data). */

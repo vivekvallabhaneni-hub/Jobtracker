@@ -218,7 +218,18 @@ const isBoard = (p) => !!p?.platform && !['CAREER_PAGE', 'OTHER'].includes(p.pla
 const ORIGIN_SAME_TAB_MS = 15 * 60 * 1000;  // Apply on a board, then this same tab went to the company's site
 const ORIGIN_OPENER_MS = 10 * 60 * 1000;    // the company's site was opened from a board tab
 
-async function onApplyStarted(payload, tabId) {
+async function onApplyStarted(payload, tabId, frameId = 0) {
+  // The application form is often an iframe (an embedded Greenhouse/Lever/Workable form): it knows nothing about the job.
+  // The page that contains it does, so ask the top page for its details and let those win.
+  if (frameId) {
+    try {
+      const top = await chrome.tabs.sendMessage(tabId, { type: 'EXTRACT' }, { frameId: 0 });
+      if (top && (top.jobTitle || top.companyName)) {
+        const { platform, jobPage } = payload;
+        payload = { ...merge(top, payload), platform, jobPage: top.isJobPage ?? jobPage };
+      }
+    } catch { /* the top page has no tracker running: keep what the frame knows */ }
+  }
   log('Apply/Submit click seen', `${payload.sourceSite || hostOf(payload.jobUrl) || '?'} · role: ${payload.jobTitle || 'not read'} · company: ${payload.companyName || 'not read'}`);
   const entry = { payload, at: Date.now(), tabId };
   // one at a time: two tabs clicking Apply together must not overwrite each other's record
@@ -236,9 +247,20 @@ async function onApplyStarted(payload, tabId) {
       }
       if (origin) entry.origin = origin;
     }
-    byTab[tabId] = entry;
     const byPlatform = await session.get('startedByPlatform', {});
-    byPlatform[startKey(payload)] = entry;
+    // A later click on a page that knows nothing about the job (the steps of Indeed's apply flow, a "Submit" on a form page)
+    // must not wipe out what the earlier Apply click on the job page captured: keep those details.
+    if (!payload.jobTitle && !payload.companyName) {
+      const fresh = (e) => e && Date.now() - e.at < STARTED_TTL_MS && (e.payload?.jobTitle || e.payload?.companyName);
+      const prior = [byTab[tabId], byPlatform[startKey(payload)]].find(fresh);
+      if (prior) {
+        entry.payload = { ...merge(prior.payload, payload), platform: prior.payload.platform || payload.platform, jobPage: prior.payload.jobPage };
+        if (!entry.origin && prior.origin) entry.origin = prior.origin;
+        log('Kept earlier job details', `${prior.payload.jobTitle || 'role not read'} · ${prior.payload.companyName || 'company not read'}`);
+      }
+    }
+    byTab[tabId] = entry;
+    byPlatform[startKey(entry.payload)] = entry;
     await chrome.storage.session.set({ startedByTab: byTab, startedByPlatform: byPlatform });
   }).catch(() => {});
   await startQueue;
@@ -255,6 +277,20 @@ async function findStart(tabId, payload) {
 }
 
 const WEAK_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * A company's own site opened from a job board ("Apply on company website") is a new tab in which nothing was clicked yet.
+ * Its opener tab's recent Apply click on the board is what links the two, so the tab counts as "in the middle of applying".
+ */
+async function boardStartViaOpener(tabId) {
+  if (tabId == null) return null;
+  const opener = (await chrome.tabs.get(tabId).catch(() => null))?.openerTabId;
+  if (opener == null) return null;
+  const o = (await session.get('startedByTab', {}))[opener];
+  if (!o || Date.now() - o.at > ORIGIN_OPENER_MS) return null;
+  const board = isBoard(o.payload) ? o.payload : o.origin || null;
+  return board ? { payload: board, at: o.at, tabId, origin: board } : null;
+}
 
 /** @returns {Promise<boolean>} whether the candidate was accepted (so the page can stop re-reporting it) */
 // Signals for the same job are handled one after another (never at the same time, never dropped): the second one finds the job
@@ -275,7 +311,11 @@ async function onSubmitCandidate(strength, current, tabId, opts = {}) {
 }
 
 async function processSubmit(strength, current, tabId, opts = {}) {
-  const started = await findStart(tabId, current);
+  let started = await findStart(tabId, current);
+  if (strength === 'weak' && (!started || started.tabId !== tabId)) {
+    const viaOpener = await boardStartViaOpener(tabId);
+    if (viaOpener) { started = viaOpener; log('Linked to a job board', 'this tab was opened from a board listing you clicked Apply on'); }
+  }
   if (opts.requireStart) {
     // Proof from a page state (e.g. the job's Apply button now says "Applied") only counts for a job the user clicked Apply on.
     const same = started && (
@@ -413,13 +453,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await signOut('signed_out');
         return { ok: true };
       case 'APPLY_STARTED':
-        await onApplyStarted(msg.payload, sender.tab?.id);
+        await onApplyStarted(msg.payload, sender.tab?.id, sender.frameId);
         return { ok: true };
       case 'SUBMIT_CANDIDATE':
         return { ok: true, accepted: await onSubmitCandidate(msg.strength, msg.payload, sender.tab?.id, { requireStart: !!msg.requireStart }) };
+      case 'LOG':
+        log(String(msg.event || 'Page note').slice(0, 80), `${hostOf(sender.tab?.url) || '?'} · ${String(msg.detail || '').slice(0, 200)}`);
+        return { ok: true };
       case 'IS_ARMED': {
         const e = (await session.get('startedByTab', {}))[sender.tab?.id];
-        return { ok: true, armed: !!e && Date.now() - e.at < WEAK_WINDOW_MS };
+        return { ok: true, armed: (!!e && Date.now() - e.at < WEAK_WINDOW_MS) || !!(await boardStartViaOpener(sender.tab?.id)) };
       }
       case 'DIAG':
         log(String(msg.event || 'Page note').slice(0, 80), msg.detail || '');

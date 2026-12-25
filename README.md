@@ -7,24 +7,26 @@ Connect Gmail and company replies (interview, assessment, offer, rejection) upda
 
 | Folder       | What it is                       | Stack                                                          |
 | ------------ | -------------------------------- | -------------------------------------------------------------- |
-| `backend/`   | REST API                         | Java 21, Spring Boot 4.1, Spring Security (JWT), JPA, Flyway    |
+| `backend-py/` | REST API                        | Python 3, FastAPI, SQLAlchemy, PostgreSQL (JWT auth)           |
 | `frontend/`  | Web dashboard                    | React 19, TypeScript, Vite, React Router, TanStack Query, Axios |
 | `extension/` | Chrome extension (capture)       | JavaScript, Chrome Manifest V3                                 |
 | `docker-compose.yml` | Local PostgreSQL (+ optional Redis) | PostgreSQL 17, Redis 7                              |
 
 ## Prerequisites
 
-- JDK 21 (Maven is **not** needed — use the bundled `mvnw` wrapper)
+- Python 3.12+
 - Node.js 22+ and npm
-- Docker Desktop (for PostgreSQL and for the backend's integration tests)
+- Docker Desktop (for PostgreSQL and the Mailpit dev inbox)
 - Google Chrome
 
 ## Running locally
 
 1. **Database:** `docker compose up -d`
-2. **Backend** (applies Flyway migrations on start) — http://localhost:8080
+2. **Backend** (applies database migrations on start) — http://localhost:8080
    ```powershell
-   cd backend; .\mvnw.cmd spring-boot:run
+   cd backend-py
+   python -m venv .venv; .venv\Scripts\pip install -r requirements.txt   # first time only
+   .venv\Scripts\python -m uvicorn app.main:app --port 8080 --reload
    ```
 3. **Dashboard** — http://localhost:5173
    ```powershell
@@ -38,7 +40,7 @@ Connect Gmail and company replies (interview, assessment, offer, rejection) upda
 ## Tests
 
 ```powershell
-cd backend; .\mvnw.cmd test     # integration tests against a throwaway Postgres container (Docker must be running)
+cd backend-py; .venv\Scripts\python -m pytest -q   # uses a separate jobtracker_test database (see backend-py/README.md)
 cd frontend; npm run build      # type-check + production build
 ```
 
@@ -68,7 +70,7 @@ cd frontend; npm run build      # type-check + production build
 
 Automatic capture works on **any website**:
 - Dedicated adapters (most reliable): LinkedIn (Easy Apply + "Did you apply? Yes"), Naukri, Indeed (incl. Indeed Apply),
-  Wellfound, Instahyre, Cutshort, and career pages on Greenhouse, Lever, Workday and Ashby.
+  Instahyre, Cutshort, and career pages on Greenhouse, Lever, Workday and Ashby.
 - Everywhere else (`platforms/generic.js`): other boards (Glassdoor, Internshala, Foundit, Unstop, Hirist, iimjobs, Apna
   are recorded by name) and any company careers site (recorded as "Company site" + its hostname, e.g. `careers.acme.com`).
   The script stays idle unless the page looks like a job page (structured job data, a jobs/careers URL, a job board/ATS
@@ -77,13 +79,13 @@ Automatic capture works on **any website**:
 
 **When the role or company can't be read, the job link is the anchor.** The application is still saved immediately
 (placeholders "Role not detected" / a company guessed from the website, flagged `needsTitle` / `needsCompany`), and the
-server then opens the link itself and reads the details (`backend/.../enrichment`): schema.org JobPosting data first,
+server then opens the link itself and reads the details (`backend-py/app/enrichment`): schema.org JobPosting data first,
 then explicit "Role at Company" / "Company hiring Role" titles, then (company's own site only) the main heading and site
 name. It never guesses from a bare page title. Sites that need a login (LinkedIn, for example) can't be read by a server,
 so those stay flagged **Needs details** on the dashboard with *Open job page*, *Try reading it again* and *Fill in details*.
 The saved URL and website are also what Gmail matching will use later.
 Server-side fetching is locked down against SSRF: http(s) on standard ports only, every redirect hop re-checked, only public
-IP addresses, 2 MB / 8 s limits (`SafePageFetcher`). For a hardened deployment also run it behind an egress proxy that
+IP addresses, 2 MB / 8 s limits (`app/enrichment/fetcher.py`). For a hardened deployment also run it behind an egress proxy that
 blocks private ranges (DNS is resolved once for the check and again by the HTTP client).
 
 Text-only confirmations ("Thank you for applying" in a plain paragraph) count only if the phrase **appears after** the
@@ -109,7 +111,7 @@ Selectors for live sites change over time — when a site breaks, the manual Sav
 | `POST /applications/{id}/archive`, `/unarchive` | Archive |
 | `GET /gmail/status`, `POST /gmail/connect`, `GET /gmail/callback` (public, signed state), `DELETE /gmail` | Connect / disconnect Gmail |
 | `POST /gmail/sync` | Read new hiring mail now (also runs every 15 min) |
-| `GET /gmail/emails?state=review\|all`, `POST /gmail/emails/{id}/confirm`, `/dismiss` | Emails waiting for the user, settle them |
+| `GET /gmail/emails?state=review\|all`, `POST /gmail/emails/{id}/confirm`, `/create`, `/dismiss` | Emails waiting for the user, settle them (or create an application from one) |
 
 Errors are RFC 9457 problem JSON with a stable `code` (e.g. `DUPLICATE_APPLICATION`, `VALIDATION_FAILED`).
 
@@ -127,7 +129,7 @@ Errors are RFC 9457 problem JSON with a stable `code` (e.g. `DUPLICATE_APPLICATI
 | **Data isolation** | Every query is scoped to the signed-in user (tested: another user gets 404). |
 | **Link safety** | Only http(s) job links are stored or clickable (blocks `javascript:` links); the server fetches job pages with SSRF protection. |
 | **Headers** | CSP `default-src 'none'`, X-Frame-Options DENY, nosniff, no-referrer, Permissions-Policy, no-store; HSTS over HTTPS. |
-| **Production guard** | With `SPRING_PROFILES_ACTIVE=prod` the backend refuses to start while any development default (JWT secret, DB password, http URLs, wildcard CORS) is in place. |
+| **Production guard** | With `APP_PROFILE=prod` the backend refuses to start while any development default (JWT secret, DB password, http URLs, wildcard CORS) is in place. |
 
 **Dev inbox:** `docker compose up -d` also starts Mailpit; open http://localhost:8025 to read the verification and reset emails.
 
@@ -155,13 +157,13 @@ Restart the backend. For production use a transactional provider (Amazon SES, Br
 Read-only (`gmail.readonly`): the app can't send, delete or change mail. It searches only for hiring-related mail
 (no promotions/social/sent/spam), skips mail it has already seen, and processes the rest oldest first.
 
-**What an email means.** `EmailClassifier` reads the wording and gives a status plus a confidence:
+**What an email means.** `app/gmail/classifier.py` reads the wording and gives a status plus a confidence:
 "regret to inform / not moving forward / other candidates" = Rejected, "pleased to offer / offer letter" = Offer,
 "invite you for an interview" = Interview, "online assessment / HackerRank" = Assessment, "shortlisted / next round" = Shortlisted,
 "thank you for applying / application received" = just a timeline note. Job-alert and promotional mail is ignored.
 
 **Which application it belongs to.** Replies come from the *company's own domain* (`careers@happiestminds.com`), not from the job platform,
-so `ApplicationMatcher` reads the company mainly from the sender's domain (also handles sub-domains, `.co.in`, and
+so `app/gmail/matcher.py` reads the company mainly from the sender's domain (also handles sub-domains, `.co.in`, and
 initials such as `tcs.com` = Tata Consultancy Services), then the display name, subject and text. The role tells apart several
 applications at one company; a job ID in the mail settles it. Mail from job boards (LinkedIn, Naukri, Indeed, ...) is ignored,
 and hiring platforms / free mail (Greenhouse, Lever, Workday, Gmail, ...) don't name the employer, so for those the company must
@@ -193,11 +195,16 @@ Then open **Settings -> Gmail -> Connect Gmail**. (`GMAIL_CLIENT_ID` falls back 
 
 ## Database
 
-Schema is managed only by Flyway migrations in `backend/src/main/resources/db/migration`.
-Hibernate runs with `ddl-auto: validate` — add a new `V{n}__description.sql` for every schema change; never edit an applied migration.
+The app uses **Supabase** (hosted PostgreSQL), set in `.env` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE=require`;
+see `.env.example`). Leave `DB_URL` empty to use the local Docker database instead. The backend connects to the database
+directly; Supabase's web API and keys are not used, and migration V8 locks every table out of that API (row-level security on,
+no rights for the `anon` / `authenticated` roles). Docker is still used for Mailpit (the dev inbox).
+
+Schema is managed only by the SQL migrations in `backend-py/migrations` (applied on startup, tracked in `schema_migrations`).
+Add a new `V{n}__description.sql` for every schema change and update `app/models.py` to match; never edit an applied migration.
 
 ## Configuration
 
 See `.env.example`. Local defaults work out of the box. Before any real deployment: set `JWT_SECRET`,
 `CORS_ALLOWED_ORIGINS` (published extension ID), the URLs in `extension/src/config.js` and `extension/manifest.json`,
-and replace the dev password-reset sender (`PasswordResetSender`) with a real email provider.
+and point the `MAIL_*` settings at a real email provider.

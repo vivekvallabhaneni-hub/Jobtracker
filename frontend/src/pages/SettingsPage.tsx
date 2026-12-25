@@ -51,7 +51,7 @@ function GmailSection() {
       setMessage({
         kind: r.failed > 0 ? 'warn' : 'ok',
         text: r.checked === 0 ? 'Checked your inbox: nothing new.'
-          : `Read ${r.checked} new email${r.checked === 1 ? '' : 's'}: ${r.updated} updated your applications, ${r.needsReview} need your check, ${r.ignored} weren't about a job.`
+          : `Read ${r.checked} new email${r.checked === 1 ? '' : 's'}: ${r.created > 0 ? `${r.created} new application${r.created === 1 ? '' : 's'} added, ` : ''}${r.updated} updated your applications, ${r.needsReview} need your check, ${r.ignored} weren't about a job.`
             + (r.moreToCome ? ' There are more to read; run it again.' : ''),
       })
     },

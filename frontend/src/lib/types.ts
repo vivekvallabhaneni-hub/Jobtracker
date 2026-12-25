@@ -1,4 +1,4 @@
-// Mirrors the backend DTOs (com.jobtracker.application.ApplicationDtos, auth.AuthDtos, user.UserDto).
+// Mirrors the backend response shapes (backend-py/app/*/schemas.py).
 
 export type Status =
   | 'SAVED' | 'APPLIED' | 'ASSESSMENT' | 'SHORTLISTED' | 'INTERVIEW'
@@ -8,7 +8,7 @@ export type Platform =
   | 'GLASSDOOR' | 'INTERNSHALA' | 'FOUNDIT' | 'UNSTOP' | 'HIRIST' | 'IIMJOBS' | 'APNA'
   | 'CAREER_PAGE' | 'OTHER'
 export type JobType = 'FULL_TIME' | 'PART_TIME' | 'INTERNSHIP' | 'CONTRACT'
-export type CaptureSource = 'EXTENSION_AUTO' | 'EXTENSION_MANUAL' | 'MANUAL'
+export type CaptureSource = 'EXTENSION_AUTO' | 'EXTENSION_MANUAL' | 'MANUAL' | 'EMAIL'
 export type EventSource = 'EXTENSION' | 'EMAIL' | 'USER' | 'SYSTEM'
 export type EventType = 'SAVED' | 'APPLIED' | 'STATUS_CHANGED' | 'NOTE' | 'ARCHIVED' | 'UNARCHIVED' | 'EMAIL_RECEIVED' | 'DETAILS_UPDATED'
 export type View = 'all' | 'applied' | 'assessment' | 'interview' | 'offer' | 'rejected' | 'archived'
@@ -157,6 +157,7 @@ export interface GmailStatus {
 
 export interface GmailSyncSummary {
   checked: number
+  created: number
   updated: number
   needsReview: number
   ignored: number
@@ -187,4 +188,8 @@ export interface EmailItem {
   state: 'MATCHED' | 'NEEDS_REVIEW' | 'IGNORED'
   application: { id: string; companyName: string; jobTitle: string; status: Status } | null
   candidates: EmailCandidate[]
+  /** Opens this exact email in the user's Gmail. */
+  gmailUrl: string | null
+  /** For emails waiting for review: what the email seems to say, to pre-fill "create an application". */
+  suggestion: { companyName: string | null; jobTitle: string | null; platform: Platform } | null
 }

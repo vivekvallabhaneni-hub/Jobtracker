@@ -232,6 +232,8 @@ if (!window.JobTracker) {
     /(successfully )?submitted your (job )?application/i,
     /your (job )?application is (on its way|submitted|received|in review|under review)/i,
     /(your )?candidature (has been |was )?(submitted|received)/i,
+    /(details|form|application|response|information|profile|resume|cv) (has been |have been |was |were )?submitted( successfully)?/i,
+    /submitted successfully/i,
   ];
   // Pages whose address says "done" (thank-you, confirmation, submitted...). Only counts together with an Apply/Submit click.
   const URL_SUCCESS = /(^|[\/_.-])(thank[-_]?you|thanks|application[-_]?(submitted|complete|completed|received|success|successful|confirmation|sent)|apply[-_]?(success|successful|confirmation|complete|done|submitted)|confirmation|confirmed|submitted|success|successful|applied)(?=[\/_.?#-]|$)/i;
@@ -277,10 +279,17 @@ if (!window.JobTracker) {
    */
   JT.start = (adapter) => {
     const reported = new Set();
+    // A site changing its page must never stop the click or the confirmation from being reported: if reading the
+    // details fails, report what we can (the page address) and note the error in the activity log.
+    const safe = (fn, what) => {
+      try { return fn() || {}; } catch (e) { send({ type: 'LOG', event: `Couldn't read ${what}`, detail: String(e?.message || e).slice(0, 160) }); return {}; }
+    };
     const currentPayload = () => {
-      const p = JT.merge(adapter.extract(), adapter.skipGeneric ? {} : JT.genericExtract());
-      // On confirmation pages the main heading is "Thank you for applying", not the job title.
+      const p = JT.merge(safe(() => adapter.extract(), 'the job details'), adapter.skipGeneric ? {} : safe(() => JT.genericExtract(), 'the page'));      // On confirmation pages the main heading is "Thank you for applying", not the job title.
       if (p.jobTitle && (WEAK_SUCCESS.some((r) => r.test(p.jobTitle)) || /^(thank|success|application|apply confirmation|confirmation|you('ve| have) applied)/i.test(p.jobTitle))) p.jobTitle = null;
+      // Greetings ("Welcome, Sai") are page headings, not roles; and a company that is just the role again was misread.
+      if (p.jobTitle && /^(welcome|hi|hello|hey|good (morning|afternoon|evening))\b/i.test(p.jobTitle)) p.jobTitle = null;
+      if (p.companyName && p.jobTitle && p.companyName.trim().toLowerCase() === p.jobTitle.trim().toLowerCase()) p.companyName = null;
       return p;
     };
     const key = () => (adapter.jobKey ? adapter.jobKey() : null) || location.origin + location.pathname;
