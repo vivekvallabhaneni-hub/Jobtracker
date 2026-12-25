@@ -30,14 +30,26 @@ def _origin_regex(patterns: str) -> str:
     return "^(" + "|".join(re.escape(p).replace(r"\*", "[^/]*") for p in parts) + ")$"
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    s = get_settings()
+_prepared = False
+
+
+def prepare() -> None:
+    """Production check + migrations, once per process. Called by the lifespan, and by api/index.py at a serverless
+    cold start (a host may not send lifespan events)."""
+    global _prepared
+    if _prepared:
+        return
     from app.security.production_guard import check as production_check
-    production_check(s)
+    production_check(get_settings())
     applied = migrate(engine())
     if applied:
         log.info("Applied migrations: %s", applied)
+    _prepared = True
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    prepare()
     from app.gmail import scheduler
     scheduler.start()
     log.info("Job Tracker API ready")
@@ -91,7 +103,8 @@ def create_app() -> FastAPI:
     from app.auth.router import router as auth
     from app.gmail.router import router as gmail
     from app.users.router import router as users
-    for r in (auth, users, applications, gmail):
+    from app.cron import router as cron
+    for r in (auth, users, applications, gmail, cron):
         app.include_router(r)
     return app
 

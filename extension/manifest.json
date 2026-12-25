@@ -22,7 +22,7 @@
     "type": "module"
   },
   "permissions": ["storage", "activeTab", "scripting", "alarms", "tabs"],
-  "host_permissions": ["https://jobtracker-api-4fq9.onrender.com/*"],
+  "host_permissions": ["https://jobtracker-api-gray.vercel.app/*"],
   "content_scripts": [
     {
       "matches": ["https://jobtracker-dashboard-sable.vercel.app/*"],
@@ -65,7 +65,7 @@
       "matches": ["http://*/*", "https://*/*"],
       "exclude_matches": [
         "https://jobtracker-dashboard-sable.vercel.app/*",
-        "https://jobtracker-api-4fq9.onrender.com/*",
+        "https://jobtracker-api-gray.vercel.app/*",
         "https://www.linkedin.com/*",
         "https://*.naukri.com/*",
         "https://naukri.com/*",

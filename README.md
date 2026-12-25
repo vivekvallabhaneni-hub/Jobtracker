@@ -193,6 +193,20 @@ GMAIL_ENCRYPTION_KEY=...
 ```
 Then open **Settings -> Gmail -> Connect Gmail**. (`GMAIL_CLIENT_ID` falls back to `GOOGLE_CLIENT_ID` if you use the same Google client.)
 
+## Live site (Vercel)
+
+| Part | Address | Vercel project |
+| --- | --- | --- |
+| Dashboard | https://jobtracker-dashboard-sable.vercel.app | `jobtracker-dashboard` (`frontend/`, `frontend/vercel.json`) |
+| API | https://jobtracker-api-gray.vercel.app | `jobtracker-api` (`backend-py/`, `backend-py/vercel.json`, entry `api/index.py`) |
+
+Deploy: `cd frontend; vercel deploy --prod` and `cd backend-py; vercel deploy --prod`. Settings live in each project's
+environment variables on Vercel (never in git). The API runs as serverless functions in Dublin (`dub1`, next to the
+Supabase database), so: no in-process scheduler (`GMAIL_SCHEDULER_ENABLED=false`; Vercel Cron calls
+`/api/v1/cron/gmail-sync` daily, protected by `CRON_SECRET`; **Sync now** works any time), job pages are read during the
+request (`ENRICHMENT_ASYNC=false`), small database pools (`DB_POOL_SIZE=2`), and the login rate limits are per instance.
+The extension points at the live addresses (`extension/src/config.js`, `extension/manifest.json`).
+
 ## Database
 
 The app uses **Supabase** (hosted PostgreSQL), set in `.env` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE=require`;

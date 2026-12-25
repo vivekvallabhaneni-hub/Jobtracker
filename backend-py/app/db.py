@@ -9,6 +9,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
+import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -26,7 +28,10 @@ _factory: sessionmaker[Session] | None = None
 def engine():
     global _engine, _factory
     if _engine is None:
-        _engine = create_engine(get_settings().db_url, pool_pre_ping=True, pool_size=10, max_overflow=10,
+        # Serverless hosts (Vercel) run many small instances: keep each one's pool small there (DB_POOL_SIZE=2).
+        _engine = create_engine(get_settings().db_url, pool_pre_ping=True,
+                                pool_size=int(os.environ.get("DB_POOL_SIZE", "10")),
+                                max_overflow=int(os.environ.get("DB_MAX_OVERFLOW", "10")),
                                 connect_args={"options": "-c timezone=UTC"})
         _factory = sessionmaker(bind=_engine, expire_on_commit=False, autoflush=True)
     return _engine
