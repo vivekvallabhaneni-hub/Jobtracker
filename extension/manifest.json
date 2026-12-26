@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Tracker",
-  "version": "0.7.0",
+  "version": "1.0.0",
   "description": "Captures the job applications you submit on any job site and keeps them in your Job Tracker dashboard.",
   "icons": {
     "16": "icons/icon16.png",

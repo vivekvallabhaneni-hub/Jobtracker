@@ -17,6 +17,7 @@ function AuthCard({ title, subtitle, children }: { title: string; subtitle?: str
           {subtitle && <p className="muted" style={{ margin: '6px 0 0' }}>{subtitle}</p>}
         </div>
         {children}
+        <p className="muted" style={{ margin: 0, fontSize: 13, textAlign: 'center' }}><Link to="/privacy">Privacy policy</Link></p>
       </div>
     </div>
   )
